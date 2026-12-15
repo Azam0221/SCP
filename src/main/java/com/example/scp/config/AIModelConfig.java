@@ -15,7 +15,7 @@ public class AIModelConfig {
     private String apiKey;
 
     @Bean
-    public ChatLanguageModel AIChatModel(){
+    public ChatLanguageModel AIChatModel() {
         return GoogleAiGeminiChatModel.builder()
                 .apiKey(apiKey)
                 .modelName("gemini-3.5-flash-lite")
