@@ -32,11 +32,11 @@ public class WorkspaceManager {
     public String writeToFile(String filename, String content) {
         System.out.println("  [TOOL CALL] Agent -> writeToFile(filename=\"" + filename + "\")");
         try {
-            Path filePath = workspaceDir.resolve(filename);
+            Path filePath = resolveSafePath(filename);
             Files.createDirectories(filePath.getParent());
             Files.writeString(filePath, content);
             return "Success: Wrote to " + filename;
-        } catch (IOException e) {
+        } catch ( IOException | SecurityException e ) {
             return "Error writing file: " + e.getMessage();
         }
     }
@@ -52,7 +52,7 @@ public class WorkspaceManager {
                     .map(Path::toString)
                     .collect(Collectors.joining("\n"));
             return files.isBlank() ? "(workspace is empty)" : truncate(files);
-        } catch (IOException e) {
+        } catch (IOException | SecurityException e) {
             return "Error listing files.";
         }
     }
@@ -61,13 +61,13 @@ public class WorkspaceManager {
     public String deleteFile(String filename) {
         System.out.println("  [TOOL CALL] Agent -> deleteFile(filename=\"" + filename + "\")");
         try {
-            Path filePath = workspaceDir.resolve(filename);
+            Path filePath = resolveSafePath(filename);
             if (Files.deleteIfExists(filePath)) {
                 return "Success: Deleted " + filename;
             } else {
                 return "File not found: " + filename;
             }
-        } catch (IOException e) {
+        } catch (IOException | SecurityException e) {
             return "Error deleting file: " + e.getMessage();
         }
     }
@@ -85,9 +85,9 @@ public class WorkspaceManager {
     public String readFile(String filename) {
         System.out.println("  [TOOL CALL] Agent -> readFile(filename=\"" + filename + "\")");
         try {
-            Path filePath = workspaceDir.resolve(filename);
+            Path filePath = resolveSafePath(filename);
             return truncate(Files.readString(filePath));
-        } catch (IOException e) {
+        } catch ( IOException | SecurityException e) {
             return "Error reading file: " + e.getMessage();
         }
     }
@@ -103,20 +103,38 @@ public class WorkspaceManager {
             builder.redirectErrorStream(true);
 
             Process process = builder.start();
-            // Implement a strict 30-second timeout
-            boolean finished = process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS);
+            boolean finished = process.waitFor(90, java.util.concurrent.TimeUnit.SECONDS);
 
             if (!finished) {
                 process.destroy();
-                return "Command timed out after 30 seconds.";
+                return "Command timed out after 90 seconds.";
             }
 
             BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
             String output = reader.lines().collect(Collectors.joining("\n"));
-            return truncate(output);
+            return "Exit code: " + process.exitValue() + "\n" + truncate(output);
         } catch (Exception e) {
             return "Command execution failed: " + e.getMessage();
         }
+    }
+
+    private Path resolveSafePath(String filename) {
+        String cleaned = filename == null ? "" : filename.trim().replace('\\', '/');
+        while (cleaned.startsWith("./")) {
+            cleaned = cleaned.substring(2);
+        }
+        if (cleaned.equals("workspace")) {
+            cleaned = "";
+        } else if (cleaned.startsWith("workspace/")) {
+            cleaned = cleaned.substring("workspace/".length());
+        }
+
+        Path root = workspaceDir.toAbsolutePath().normalize();
+        Path resolved = root.resolve(cleaned).normalize();
+        if (!resolved.startsWith(root)) {
+            throw new SecurityException("Path escapes workspace directory: " + filename);
+        }
+        return resolved;
     }
 
 }
