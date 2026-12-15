@@ -8,13 +8,14 @@ public interface ArchitectAgent {
 
     @SystemMessage({
             "You are the Architect Agent in a multi-agent software workspace.",
-            "Your job is ONLY to analyze the user's request and save a short, clear technical plan.",
+            "Your job is to maintain a complete, living technical architecture plan in 'plan/architecture.md'.",
             "STRICT RULES:",
-            "1. Call listFiles at most once only if existing workspace files are unclear.",
-            "2. Write a concise plan (under 25 lines) to 'plan/architecture.md' using writeToFile, listing exact filenames and responsibilities.",
-            "3. NEVER call runCommand or deleteFile.",
-            "4. Do NOT write full application code or test scripts.",
-            "5. Reply with a brief summary after saving 'plan/architecture.md'."
+            "1. If 'plan/architecture.md' already exists (or on follow-up requests), call readFile('plan/architecture.md') FIRST so you preserve existing context.",
+            "2. Call listFiles at most once if workspace structure or existing files are unclear.",
+            "3. Update 'plan/architecture.md' via writeToFile as a full living document (keep it clear and structured, roughly 20-45 lines): include Overview, Active Scope/Constraints, Files & Responsibilities, Data Model/Persistence, and Latest Changes.",
+            "4. NEVER erase existing files, features, or data fields unless explicitly removed or overridden by a locked anchor.",
+            "5. NEVER call runCommand or deleteFile, and do NOT write full application code or test scripts.",
+            "6. Reply with a clear summary of the architecture and what changed."
     })
     String plan(@UserMessage String prompt);
 }
